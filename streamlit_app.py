@@ -26,8 +26,12 @@ with st.sidebar:
         "📈 Statistiche Dettagliate",
         "⚠️ Alert Anomalie",
         "💰 Rapporti Finanziari",
-        "📁 Esporta Dati"
+        "📁 Esporta Dati",
+        "📥 Carica Dati da CSV"
     ])
+    
+    st.divider()
+    st.caption("v1.0 - Sistema Gestione Incassi")
 
 df = load_data()
 
@@ -380,3 +384,68 @@ Somma Check: € {df['Check'].sum():,.2f}
         st.divider()
         st.subheader("📋 Preview Dati")
         st.dataframe(df, use_container_width=True)
+
+# PAGE 7: CARICA DATI DA CSV
+elif page == "📥 Carica Dati da CSV":
+    st.header("Caricamento Dati da CSV")
+    
+    st.subheader("📂 Importa file CSV precedenti")
+    st.info("⚠️ Carica un file CSV con i dati storici. Le colonne devono essere: Giorno, Bigl. A, Bigl. B, POS, Saldo, Tot. incasso, Check")
+    
+    uploaded_file = st.file_uploader("Scegli un file CSV", type="csv")
+    
+    if uploaded_file is not None:
+        try:
+            # Read the uploaded CSV
+            new_data = pd.read_csv(uploaded_file)
+            
+            # Validate columns
+            required_columns = ['Giorno', 'Bigl. A', 'Bigl. B', 'POS', 'Saldo', 'Tot. incasso', 'Check']
+            missing_columns = [col for col in required_columns if col not in new_data.columns]
+            
+            if missing_columns:
+                st.error(f"❌ Colonne mancanti: {', '.join(missing_columns)}")
+                st.info(f"Le colonne devono essere: {', '.join(required_columns)}")
+            else:
+                st.success(f"✅ File caricato correttamente!")
+                st.write(f"**Righe trovate:** {len(new_data)}")
+                
+                st.subheader("👁️ Anteprima Dati")
+                st.dataframe(new_data, use_container_width=True)
+                
+                st.divider()
+                
+                # Options for loading data
+                col1, col2, col3 = st.columns(3)
+                
+                with col1:
+                    if st.button("✅ Aggiungi ai Dati Esistenti", use_container_width=True):
+                        combined_df = pd.concat([df, new_data], ignore_index=True)
+                        combined_df = combined_df.drop_duplicates(subset=['Giorno'], keep='first')
+                        combined_df.to_csv('Navi_cleaned.csv', index=False)
+                        st.success(f"✅ {len(combined_df)} righe salvate! Dati aggiunti ai record esistenti.")
+                        st.info(f"Duplicati rimossi: {len(df) + len(new_data) - len(combined_df)}")
+                        st.rerun()
+                
+                with col2:
+                    if st.button("🔄 Sostituisci Dati Esistenti", use_container_width=True):
+                        new_data.to_csv('Navi_cleaned.csv', index=False)
+                        st.success(f"✅ {len(new_data)} righe salvate! Dati precedenti rimossi.")
+                        st.rerun()
+                
+                with col3:
+                    if st.button("❌ Annulla", use_container_width=True):
+                        st.info("Operazione annullata.")
+        
+        except pd.errors.ParserError:
+            st.error("❌ Errore nel parsing del file CSV. Verifica il formato.")
+        except Exception as e:
+            st.error(f"❌ Errore: {str(e)}")
+    
+    st.divider()
+    st.subheader("📋 Dati Attuali nel Sistema")
+    if len(df) > 0:
+        st.write(f"**Totale righe:** {len(df)}")
+        st.dataframe(df, use_container_width=True)
+    else:
+        st.info("Nessun dato caricato nel sistema")
